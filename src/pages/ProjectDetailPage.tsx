@@ -5,15 +5,19 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 
 export function ProjectDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const projectId = id as Id<"projects"> | undefined;
-  const data = useQuery(api.projects.get, projectId ? { projectId } : "skip");
+  const { id: routeId } = useParams<{ id: string }>();
+
+  // Hooks must run every render — use "skip" when there is no id (invalid URL).
+  const data = useQuery(
+    api.projects.get,
+    routeId ? { projectId: routeId as Id<"projects"> } : "skip"
+  );
   const me = useQuery(api.users.current);
   const join = useMutation(api.projects.join);
   const [joinMessage, setJoinMessage] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
-  if (!projectId) {
+  if (!routeId) {
     return <p className="text-red-600">Invalid project link.</p>;
   }
 
@@ -39,6 +43,9 @@ export function ProjectDetailPage() {
     setJoinMessage(null);
     setJoining(true);
     try {
+      // Narrow inside the handler so `join` always receives a definite Id (CI / strict TS).
+      if (!routeId) return;
+      const projectId: Id<"projects"> = routeId as Id<"projects">;
       const result = await join({ projectId });
       if (result.joined) setJoinMessage("You joined this project.");
       else if (result.reason === "already_member") {
